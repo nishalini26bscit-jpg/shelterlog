@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShelterLog — Emergency Shelter Operations</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge" aria-hidden="true">SL</span>
+      <div>
+        <h1>ShelterLog</h1>
+        <p class="subtitle">Emergency Shelter Capacity, Intake &amp; Supply Command</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="status-pill" id="connection-status">LIVE SYNC</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" aria-label="Operational Summary">
+      <article class="kpi-card">
+        <span class="kpi-label">Open Shelters</span>
+        <strong class="kpi-value" id="kpi-shelters">0 / 0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Total Occupancy</span>
+        <strong class="kpi-value" id="kpi-occupancy">0 / 0</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Evacuees</span>
+        <strong class="kpi-value" id="kpi-residents">0</strong>
+      </article>
+      <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Low-Stock Alerts</span>
+        <strong class="kpi-value" id="kpi-low-stock">0</strong>
+      </article>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="ShelterLog Sections">
+      <button class="tab-btn active" data-tab="shelters" role="tab" aria-selected="true">Shelters</button>
+      <button class="tab-btn" data-tab="residents" role="tab" aria-selected="false">Resident Intake</button>
+      <button class="tab-btn" data-tab="supplies" role="tab" aria-selected="false">Supply Inventory</button>
+    </nav>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <section id="tab-shelters" class="tab-panel active">
+      <div class="panel-grid">
+        <div class="card">
+          <h2>Shelter Directory</h2>
+          <div id="shelter-list" class="shelter-list"></div>
+        </div>
+        <div class="card form-card">
+          <h2>Register New Shelter</h2>
+          <form id="shelter-form" class="stack-form">
+            <label>Shelter Name
+              <input type="text" name="name" required placeholder="e.g. Westside Relief Center" />
+            </label>
+            <label>Location / Address
+              <input type="text" name="location" required placeholder="e.g. 210 Pine St" />
+            </label>
+            <div class="row-2">
+              <label>Bed Capacity
+                <input type="number" name="capacity" min="1" required placeholder="120" />
+              </label>
+              <label>Contact Phone
+                <input type="text" name="contact" placeholder="555-0190" />
+              </label>
+            </div>
+            <div class="checkbox-row">
+              <label class="inline-check"><input type="checkbox" name="medicalStation" /> Medical Station</label>
+              <label class="inline-check"><input type="checkbox" name="petFriendly" /> Pet Friendly</label>
+            </div>
+            <button type="submit" class="btn-primary">Add Shelter</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-residents" class="tab-panel">
+      <div class="panel-grid">
+        <div class="card">
+          <h2>Active Evacuees</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Group</th>
+                  <th>Shelter</th>
+                  <th>Special Needs</th>
+                  <th>Contact</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="resident-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card form-card">
+          <h2>Check-In Evacuee</h2>
+          <form id="resident-form" class="stack-form">
+            <label>Full Name
+              <input type="text" name="fullName" required placeholder="Full name" />
+            </label>
+            <div class="row-2">
+              <label>Age Group
+                <select name="ageGroup">
+                  <option value="adult">Adult</option>
+                  <option value="child">Child</option>
+                  <option value="senior">Senior</option>
+                </select>
+              </label>
+              <label>Assign Shelter
+                <select name="shelterId" id="resident-shelter-select" required></select>
+              </label>
+            </div>
+            <label>Special Needs / Medical Notes
+              <input type="text" name="specialNeeds" placeholder="Allergies, mobility, medication..." />
+            </label>
+            <label>Emergency Contact
+              <input type="text" name="emergencyContact" placeholder="Phone or relative name" />
+            </label>
+            <button type="submit" class="btn-primary">Check In Resident</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-supplies" class="tab-panel">
+      <div class="panel-grid">
+        <div class="card">
+          <h2>Emergency Supplies</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Category</th>
+                  <th>Shelter</th>
+                  <th>Quantity</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="supply-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card form-card">
+          <h2>Log / Restock Supply</h2>
+          <form id="supply-form" class="stack-form">
+            <label>Shelter
+              <select name="shelterId" id="supply-shelter-select" required></select>
+            </label>
+            <label>Item Name
+              <input type="text" name="item" required placeholder="e.g. Bottled Water (1L)" />
+            </label>
+            <div class="row-2">
+              <label>Category
+                <select name="category">
+                  <option value="water">Water</option>
+                  <option value="food">Food</option>
+                  <option value="medical">Medical</option>
+                  <option value="bedding">Bedding</option>
+                  <option value="power">Power</option>
+                </select>
+              </label>
+              <label>Unit
+                <input type="text" name="unit" value="units" required />
+              </label>
+            </div>
+            <div class="row-2">
+              <label>Quantity
+                <input type="number" name="quantity" min="0" required placeholder="50" />
+              </label>
+              <label>Low-Stock Threshold
+                <input type="number" name="minThreshold" min="0" value="15" required />
+              </label>
+            </div>
+            <button type="submit" class="btn-primary">Save Supply</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
