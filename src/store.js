@@ -108,6 +108,18 @@ function createSeedData() {
         minThreshold: 50,
         updatedAt: now
       }
+    ],
+    incidents: [
+      {
+        id: 'inc-3001',
+        shelterId: 'sh-central',
+        severity: 'high',
+        title: 'Backup generator fuel check',
+        notes: 'Reserve tank at 45%; scheduled refuel requested.',
+        status: 'open',
+        reportedAt: now,
+        resolvedAt: null
+      }
     ]
   };
 }
@@ -125,7 +137,11 @@ function ensureDataFile(dataFile = DEFAULT_DATA_FILE) {
 function readData(dataFile = DEFAULT_DATA_FILE) {
   ensureDataFile(dataFile);
   const raw = fs.readFileSync(dataFile, 'utf8');
-  return JSON.parse(raw);
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed.incidents)) {
+    parsed.incidents = [];
+  }
+  return parsed;
 }
 
 function writeData(data, dataFile = DEFAULT_DATA_FILE) {
@@ -160,6 +176,7 @@ function getDashboardSummary(dataFile = DEFAULT_DATA_FILE) {
   const openShelters = data.shelters.filter((s) => s.status === 'open').length;
   const activeResidents = data.residents.filter((r) => !r.checkedOutAt).length;
   const lowStockSupplies = data.supplies.filter((item) => item.quantity <= item.minThreshold).length;
+  const openIncidents = data.incidents.filter((inc) => inc.status === 'open').length;
 
   return {
     metrics: {
@@ -168,11 +185,13 @@ function getDashboardSummary(dataFile = DEFAULT_DATA_FILE) {
       totalCapacity,
       totalOccupied,
       activeResidents,
-      lowStockSupplies
+      lowStockSupplies,
+      openIncidents
     },
     shelters: data.shelters,
     residents: data.residents,
-    supplies: data.supplies
+    supplies: data.supplies,
+    incidents: data.incidents
   };
 }
 
@@ -348,6 +367,77 @@ function upsertSupply(payload, dataFile = DEFAULT_DATA_FILE) {
   return supply;
 }
 
+function logIncident(payload, dataFile = DEFAULT_DATA_FILE) {
+  const shelterId = String(payload.shelterId || '').trim();
+  const title = String(payload.title || '').trim();
+  const severity = ['low', 'medium', 'high', 'critical'].includes(payload.severity)
+    ? payload.severity
+    : 'medium';
+
+  if (!shelterId || !title) {
+    const err = new Error('shelterId and incident title are required.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const data = readData(dataFile);
+  if (!data.shelters.some((s) => s.id === shelterId)) {
+    const err = new Error('Target shelter not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const incident = {
+    id: generateId('inc'),
+    shelterId,
+    severity,
+    title,
+    notes: String(payload.notes || '').trim(),
+    status: 'open',
+    reportedAt: new Date().toISOString(),
+    resolvedAt: null
+  };
+  data.incidents.unshift(incident);
+  writeData(data, dataFile);
+  return incident;
+}
+
+function resolveIncident(id, dataFile = DEFAULT_DATA_FILE) {
+  const data = readData(dataFile);
+  const incident = data.incidents.find((i) => i.id === id);
+  if (!incident) {
+    const err = new Error('Incident not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+  incident.status = 'resolved';
+  incident.resolvedAt = new Date().toISOString();
+  writeData(data, dataFile);
+  return incident;
+}
+
+function exportResidentsCsv(dataFile = DEFAULT_DATA_FILE) {
+  const data = readData(dataFile);
+  const shelterMap = Object.fromEntries(data.shelters.map((s) => [s.id, s.name]));
+  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const header = ['ID', 'Full Name', 'Age Group', 'Shelter', 'Special Needs', 'Emergency Contact', 'Checked In At', 'Checked Out At'];
+  const rows = data.residents.map((r) =>
+    [
+      r.id,
+      r.fullName,
+      r.ageGroup,
+      shelterMap[r.shelterId] || r.shelterId,
+      r.specialNeeds,
+      r.emergencyContact,
+      r.checkedInAt,
+      r.checkedOutAt || 'ACTIVE'
+    ]
+      .map(escapeCsv)
+      .join(',')
+  );
+  return [header.join(','), ...rows].join('\n');
+}
+
 module.exports = {
   DEFAULT_DATA_FILE,
   getDashboardSummary,
@@ -355,5 +445,8 @@ module.exports = {
   updateShelter,
   checkInResident,
   checkOutResident,
-  upsertSupply
+  upsertSupply,
+  logIncident,
+  resolveIncident,
+  exportResidentsCsv
 };

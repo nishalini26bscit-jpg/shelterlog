@@ -109,6 +109,29 @@ function createServer(dataFile = store.DEFAULT_DATA_FILE) {
         return sendJson(res, 201, store.upsertSupply(body, dataFile));
       }
 
+      if (pathname === '/api/incidents' && req.method === 'GET') {
+        return sendJson(res, 200, store.getDashboardSummary(dataFile).incidents);
+      }
+
+      if (pathname === '/api/incidents' && req.method === 'POST') {
+        const body = await readBody(req);
+        return sendJson(res, 201, store.logIncident(body, dataFile));
+      }
+
+      const resolveMatch = pathname.match(/^\/api\/incidents\/([^/]+)\/resolve$/);
+      if (resolveMatch && req.method === 'POST') {
+        return sendJson(res, 200, store.resolveIncident(resolveMatch[1], dataFile));
+      }
+
+      if (pathname === '/api/export/csv' && req.method === 'GET') {
+        const csv = store.exportResidentsCsv(dataFile);
+        res.writeHead(200, {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="shelterlog-residents.csv"'
+        });
+        return res.end(csv);
+      }
+
       if (pathname.startsWith('/api/')) {
         return sendJson(res, 404, { error: 'API endpoint not found' });
       }

@@ -16,6 +16,7 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <a class="btn-secondary export-link" href="/api/export/csv" download="shelterlog-residents.csv">Export CSV</a>
       <span class="status-pill" id="connection-status">LIVE SYNC</span>
     </div>
   </header>
@@ -38,12 +39,17 @@
         <span class="kpi-label">Low-Stock Alerts</span>
         <strong class="kpi-value" id="kpi-low-stock">0</strong>
       </article>
+      <article class="kpi-card kpi-alert">
+        <span class="kpi-label">Open Incidents</span>
+        <strong class="kpi-value" id="kpi-incidents">0</strong>
+      </article>
     </section>
 
     <nav class="tabs" role="tablist" aria-label="ShelterLog Sections">
       <button class="tab-btn active" data-tab="shelters" role="tab" aria-selected="true">Shelters</button>
       <button class="tab-btn" data-tab="residents" role="tab" aria-selected="false">Resident Intake</button>
       <button class="tab-btn" data-tab="supplies" role="tab" aria-selected="false">Supply Inventory</button>
+      <button class="tab-btn" data-tab="incidents" role="tab" aria-selected="false">Incident Log</button>
     </nav>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -84,7 +90,10 @@
     <section id="tab-residents" class="tab-panel">
       <div class="panel-grid">
         <div class="card">
-          <h2>Active Evacuees</h2>
+          <div class="card-header-row">
+            <h2>Active Evacuees</h2>
+            <input type="search" id="resident-search" class="search-input" placeholder="Filter by name, shelter, or needs..." />
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -182,6 +191,52 @@
               </label>
             </div>
             <button type="submit" class="btn-primary">Save Supply</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-incidents" class="tab-panel">
+      <div class="panel-grid">
+        <div class="card">
+          <h2>Incident &amp; Dispatch Log</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Severity</th>
+                  <th>Title</th>
+                  <th>Shelter</th>
+                  <th>Notes</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="incident-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card form-card">
+          <h2>Report Incident</h2>
+          <form id="incident-form" class="stack-form">
+            <label>Shelter
+              <select name="shelterId" id="incident-shelter-select" required></select>
+            </label>
+            <label>Severity
+              <select name="severity">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+                <option value="critical">Critical</option>
+              </select>
+            </label>
+            <label>Incident Title
+              <input type="text" name="title" required placeholder="e.g. Power outage in Wing B" />
+            </label>
+            <label>Details / Notes
+              <input type="text" name="notes" placeholder="Action taken or resources needed..." />
+            </label>
+            <button type="submit" class="btn-primary">Log Incident</button>
           </form>
         </div>
       </div>

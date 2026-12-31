@@ -1,7 +1,9 @@
 const state = {
   shelters: [],
   residents: [],
-  supplies: []
+  supplies: [],
+  incidents: [],
+  residentQuery: ''
 };
 
 function showToast(message, isError = false) {
@@ -44,6 +46,7 @@ function renderKpis(metrics) {
   document.getElementById('kpi-occupancy').textContent = `${metrics.totalOccupied} / ${metrics.totalCapacity}`;
   document.getElementById('kpi-residents').textContent = String(metrics.activeResidents);
   document.getElementById('kpi-low-stock').textContent = String(metrics.lowStockSupplies);
+  document.getElementById('kpi-incidents').textContent = String(metrics.openIncidents ?? 0);
 }
 
 function renderShelters() {
@@ -88,13 +91,24 @@ function renderShelters() {
     .join('');
   document.getElementById('resident-shelter-select').innerHTML = selectOptions;
   document.getElementById('supply-shelter-select').innerHTML = selectOptions;
+  document.getElementById('incident-shelter-select').innerHTML = selectOptions;
 }
 
 function renderResidents() {
   const tbody = document.getElementById('resident-tbody');
-  const active = state.residents.filter((r) => !r.checkedOutAt);
+  const q = state.residentQuery.trim().toLowerCase();
+  const active = state.residents.filter((r) => {
+    if (r.checkedOutAt) return false;
+    if (!q) return true;
+    const shelter = shelterNameById(r.shelterId).toLowerCase();
+    return (
+      r.fullName.toLowerCase().includes(q) ||
+      r.specialNeeds.toLowerCase().includes(q) ||
+      shelter.includes(q)
+    );
+  });
   if (!active.length) {
-    tbody.innerHTML = '<tr><td colspan="6">No active evacuees checked in.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6">No matching active evacuees.</td></tr>';
     return;
   }
 
@@ -146,10 +160,43 @@ async function refreshDashboard() {
   state.shelters = data.shelters;
   state.residents = data.residents;
   state.supplies = data.supplies;
+  state.incidents = data.incidents || [];
   renderKpis(data.metrics);
   renderShelters();
   renderResidents();
   renderSupplies();
+  renderIncidents();
+}
+
+function renderIncidents() {
+  const tbody = document.getElementById('incident-tbody');
+  if (!state.incidents.length) {
+    tbody.innerHTML = '<tr><td colspan="6">No incidents reported.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = state.incidents
+    .map((inc) => {
+      const sevClass = inc.severity === 'critical' || inc.severity === 'high' ? 'badge-full' : 'badge-standby';
+      const statusClass = inc.status === 'resolved' ? 'badge-open' : 'badge-standby';
+      return `
+        <tr>
+          <td><span class="badge ${sevClass}">${escapeHtml(inc.severity)}</span></td>
+          <td><strong>${escapeHtml(inc.title)}</strong></td>
+          <td>${escapeHtml(shelterNameById(inc.shelterId))}</td>
+          <td>${escapeHtml(inc.notes || '-')}</td>
+          <td><span class="badge ${statusClass}">${escapeHtml(inc.status)}</span></td>
+          <td>
+            ${
+              inc.status === 'open'
+                ? `<button class="btn-secondary" data-resolve-incident="${escapeHtml(inc.id)}">Resolve</button>`
+                : 'Closed'
+            }
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
 }
 
 document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -260,6 +307,46 @@ document.addEventListener('click', async (e) => {
     } catch (err) {
       showToast(err.message, true);
     }
+    return;
+  }
+
+  const resolveBtn = e.target.closest('[data-resolve-incident]');
+  if (resolveBtn) {
+    try {
+      await api(`/api/incidents/${resolveBtn.dataset.resolveIncident}/resolve`, {
+        method: 'POST'
+      });
+      await refreshDashboard();
+      showToast('Incident marked resolved.');
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+});
+
+document.getElementById('resident-search').addEventListener('input', (e) => {
+  state.residentQuery = e.target.value;
+  renderResidents();
+});
+
+document.getElementById('incident-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  try {
+    await api('/api/incidents', {
+      method: 'POST',
+      body: JSON.stringify({
+        shelterId: fd.get('shelterId'),
+        severity: fd.get('severity'),
+        title: fd.get('title'),
+        notes: fd.get('notes')
+      })
+    });
+    e.target.reset();
+    await refreshDashboard();
+    showToast('Incident logged.');
+  } catch (err) {
+    showToast(err.message, true);
   }
 });
 
